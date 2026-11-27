@@ -25,11 +25,17 @@ const Planification = {
 
   REUSSITES_POUR_ACQUISE: 3,
 
-  /* Une carte signalée (« elle résiste ») ne l'est plus quand elle est
-     réussie après au moins 7 jours sans avoir été vue. Pourquoi pas
-     simplement « 3 réussites » ? Après plusieurs échecs, ses intervalles
-     restent de 1 à 2 jours : 3 réussites peuvent tomber en 3 jours, ce qui
-     ne prouve rien. Tenir une semaine sans révision, si. */
+  /* Une carte signalée (« elle résiste ») sort du signalement quand elle est
+     réussie 3 fois de suite, des jours différents, et que ces réussites
+     s'étalent sur au moins 7 jours (de la première à la dernière). Son
+     compteur d'échecs repart alors de zéro : il faut de nouveau atteindre le
+     seuil des réglages pour qu'elle soit signalée. Tant qu'elle ne sort pas,
+     son compteur continue, même avec des réussites entre deux échecs.
+     Règle choisie par Samuel le 2026-11-24 (v19). Celle de la v15 (« une
+     réussite après 7 jours sans la voir ») était trop lente : après plusieurs
+     échecs, les intervalles restent sous 7 jours pendant 2 à 3 semaines, et
+     des cartes réussies 8 fois de suite restaient signalées. */
+  REUSSITES_POUR_LIBERER: 3,
   JOURS_POUR_LIBERER: 7,
 
   // ---------- Les trois sections ----------
@@ -253,6 +259,7 @@ const Planification = {
     let echecs = 0;
     let echecsSignal = 0;        // les échecs qui comptent pour le signalement
     let reussitesDeSuite = 0;
+    let debutSerie = null;       // jour de la première réussite de la série en cours
 
     for (let i = 0; i < revisions.length; i++) {
       const revision = revisions[i];
@@ -274,11 +281,15 @@ const Planification = {
         echecs++;
         echecsSignal++;
         reussitesDeSuite = 0;
+        debutSerie = null;
       } else {
         reussitesDeSuite++;
-        // Carte signalée, réussie après au moins 7 jours sans la voir : elle
+        if (reussitesDeSuite === 1) debutSerie = jour;
+        // Carte signalée, réussie 3 fois de suite sur au moins 7 jours : elle
         // tient. Elle sort du signalement et son compteur repart de zéro.
-        if (echecsSignal >= seuil && joursEcoules >= this.JOURS_POUR_LIBERER) echecsSignal = 0;
+        if (echecsSignal >= seuil
+            && reussitesDeSuite >= this.REUSSITES_POUR_LIBERER
+            && this.differenceEnJours(debutSerie, jour) >= this.JOURS_POUR_LIBERER) echecsSignal = 0;
       }
 
       const intervalle = this.calculerIntervalle(memoire.stabilite, jour, paquet, reglages, revision.id);

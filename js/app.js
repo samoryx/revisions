@@ -75,6 +75,12 @@ const App = {
       await Planification.rafraichirTout(reglages);
       await Donnees.majReglages({ versionDonnees: 3 });
     }
+    if (version < 4) {
+      // Version 4 (v19) : nouvelle règle de sortie des cartes qui résistent
+      // (3 réussites de suite sur au moins 7 jours). On rejoue tous les journaux.
+      await Planification.rafraichirTout(reglages);
+      await Donnees.majReglages({ versionDonnees: 4 });
+    }
   },
 
   /* Change la section d'un paquet et recalcule ses cartes. */
@@ -1441,7 +1447,7 @@ const App = {
           <li>la notion n'est pas comprise → relire le cours du paquet ;</li>
           <li>il lui faut seulement plus de répétitions → rien à changer.</li>
         </ul>
-        <p class="doux">Une carte sort de cette liste toute seule quand tu la réussis après au moins ${Planification.JOURS_POUR_LIBERER} jours sans l'avoir vue. Son compteur d'échecs repart alors de zéro.</p>
+        <p class="doux">Une carte sort de cette liste toute seule quand tu la réussis ${Planification.REUSSITES_POUR_LIBERER} fois de suite, des jours différents, sur au moins ${Planification.JOURS_POUR_LIBERER} jours. Son compteur d'échecs repart alors de zéro. Tant qu'elle reste dans la liste, il continue de compter, même avec des réussites entre deux échecs.</p>
         ${sangsues.map(c => `<div class="ligne" data-ouvrir-carte="${c.id}" style="cursor:pointer">
           <div class="grandit">${this.h(this.extrait(c.question, 80))}</div>
           <span class="pastille alerte">${c.etat.echecs} échecs</span></div>`).join('')}
@@ -1608,7 +1614,7 @@ const App = {
 
       <label for="sangsue">Nombre d'échecs avant de signaler une carte</label>
       <input type="number" id="sangsue" min="2" max="20" value="${reglages.seuilSangsue}">
-      <p class="doux">Une carte signalée ne l'est plus quand tu la réussis après au moins ${Planification.JOURS_POUR_LIBERER} jours sans l'avoir vue.</p>
+      <p class="doux">Une carte signalée ne l'est plus quand tu la réussis ${Planification.REUSSITES_POUR_LIBERER} fois de suite, des jours différents, sur au moins ${Planification.JOURS_POUR_LIBERER} jours. Son compteur d'échecs repart alors de zéro.</p>
       <p class="doux">Ces quatre réglages sont les mêmes sur tes deux appareils (synchronisation). Le nom de l'appareil, lui, est propre à chacun.</p>
 
       <label for="appareil">Nom de cet appareil</label>
