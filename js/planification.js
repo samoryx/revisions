@@ -25,16 +25,19 @@ const Planification = {
 
   REUSSITES_POUR_ACQUISE: 3,
 
-  /* Une carte signalée (« elle résiste ») sort du signalement quand elle est
-     réussie 3 fois de suite, des jours différents, et que ces réussites
-     s'étalent sur au moins 7 jours (de la première à la dernière). Son
-     compteur d'échecs repart alors de zéro : il faut de nouveau atteindre le
-     seuil des réglages pour qu'elle soit signalée. Tant qu'elle ne sort pas,
-     son compteur continue, même avec des réussites entre deux échecs.
-     Règle choisie par Samuel le 2026-11-24 (v19). Celle de la v15 (« une
-     réussite après 7 jours sans la voir ») était trop lente : après plusieurs
-     échecs, les intervalles restent sous 7 jours pendant 2 à 3 semaines, et
-     des cartes réussies 8 fois de suite restaient signalées. */
+  /* Une carte « tient » quand elle est réussie 3 fois de suite, des jours
+     différents, et que ces réussites s'étalent sur au moins 7 jours (de la
+     première à la dernière). Son compteur d'échecs repart alors de zéro,
+     qu'elle soit signalée (« elle résiste ») ou non : une carte signalée sort
+     du signalement, et il faut de nouveau atteindre le seuil des réglages
+     pour qu'elle revienne. Tant qu'elle ne tient pas, son compteur continue,
+     même avec des réussites entre deux échecs.
+     Règles choisies par Samuel : v19 (2026-11-24) pour la sortie du
+     signalement ; v20 (2026-11-27) pour la remise à zéro de toutes les
+     cartes, sinon de vieux échecs suivis d'un mois de réussites comptaient
+     encore. Celle de la v15 (« une réussite après 7 jours sans la voir »)
+     était trop lente : après plusieurs échecs, les intervalles restent sous
+     7 jours pendant 2 à 3 semaines. */
   REUSSITES_POUR_LIBERER: 3,
   JOURS_POUR_LIBERER: 7,
 
@@ -253,7 +256,6 @@ const Planification = {
 
   rejouer: function (revisions, paquet, reglages) {
     const etapes = [];
-    const seuil = (reglages && reglages.seuilSangsue) || 6;
     let memoire = null;          // { stabilite, difficulte }
     let dernierJour = null;
     let echecs = 0;
@@ -285,10 +287,10 @@ const Planification = {
       } else {
         reussitesDeSuite++;
         if (reussitesDeSuite === 1) debutSerie = jour;
-        // Carte signalée, réussie 3 fois de suite sur au moins 7 jours : elle
-        // tient. Elle sort du signalement et son compteur repart de zéro.
-        if (echecsSignal >= seuil
-            && reussitesDeSuite >= this.REUSSITES_POUR_LIBERER
+        // Réussie 3 fois de suite sur au moins 7 jours : la carte tient. Son
+        // compteur repart de zéro, qu'elle soit signalée ou non (une carte
+        // signalée sort donc du signalement).
+        if (reussitesDeSuite >= this.REUSSITES_POUR_LIBERER
             && this.differenceEnJours(debutSerie, jour) >= this.JOURS_POUR_LIBERER) echecsSignal = 0;
       }
 

@@ -75,11 +75,13 @@ const App = {
       await Planification.rafraichirTout(reglages);
       await Donnees.majReglages({ versionDonnees: 3 });
     }
-    if (version < 4) {
-      // Version 4 (v19) : nouvelle règle de sortie des cartes qui résistent
-      // (3 réussites de suite sur au moins 7 jours). On rejoue tous les journaux.
+    if (version < 5) {
+      // Versions 4 (v19) et 5 (v20) : nouvelles règles des cartes qui résistent
+      // (sortie après 3 réussites de suite sur au moins 7 jours, puis même
+      // remise à zéro pour toutes les cartes). On rejoue tous les journaux,
+      // une seule fois même si l'appareil saute la v19.
       await Planification.rafraichirTout(reglages);
-      await Donnees.majReglages({ versionDonnees: 4 });
+      await Donnees.majReglages({ versionDonnees: 5 });
     }
   },
 
@@ -1447,7 +1449,7 @@ const App = {
           <li>la notion n'est pas comprise → relire le cours du paquet ;</li>
           <li>il lui faut seulement plus de répétitions → rien à changer.</li>
         </ul>
-        <p class="doux">Une carte sort de cette liste toute seule quand tu la réussis ${Planification.REUSSITES_POUR_LIBERER} fois de suite, des jours différents, sur au moins ${Planification.JOURS_POUR_LIBERER} jours. Son compteur d'échecs repart alors de zéro. Tant qu'elle reste dans la liste, il continue de compter, même avec des réussites entre deux échecs.</p>
+        <p class="doux">Une carte sort de cette liste toute seule quand tu la réussis ${Planification.REUSSITES_POUR_LIBERER} fois de suite, des jours différents, sur au moins ${Planification.JOURS_POUR_LIBERER} jours. Son compteur d'échecs repart alors de zéro. Tant qu'elle reste dans la liste, il continue de compter, même avec des réussites entre deux échecs. C'est la même règle pour toutes les cartes : une carte qui tient ainsi repart de zéro, même si elle n'a jamais été signalée.</p>
         ${sangsues.map(c => `<div class="ligne" data-ouvrir-carte="${c.id}" style="cursor:pointer">
           <div class="grandit">${this.h(this.extrait(c.question, 80))}</div>
           <span class="pastille alerte">${c.etat.echecs} échecs</span></div>`).join('')}
@@ -1614,7 +1616,7 @@ const App = {
 
       <label for="sangsue">Nombre d'échecs avant de signaler une carte</label>
       <input type="number" id="sangsue" min="2" max="20" value="${reglages.seuilSangsue}">
-      <p class="doux">Une carte signalée ne l'est plus quand tu la réussis ${Planification.REUSSITES_POUR_LIBERER} fois de suite, des jours différents, sur au moins ${Planification.JOURS_POUR_LIBERER} jours. Son compteur d'échecs repart alors de zéro.</p>
+      <p class="doux">Quand tu réussis une carte ${Planification.REUSSITES_POUR_LIBERER} fois de suite, des jours différents, sur au moins ${Planification.JOURS_POUR_LIBERER} jours, son compteur d'échecs repart de zéro, qu'elle soit signalée ou non. Une carte signalée ne l'est alors plus.</p>
       <p class="doux">Ces quatre réglages sont les mêmes sur tes deux appareils (synchronisation). Le nom de l'appareil, lui, est propre à chacun.</p>
 
       <label for="appareil">Nom de cet appareil</label>

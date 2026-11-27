@@ -10,7 +10,7 @@
    le navigateur remplace alors l'ancienne copie.
    =========================================================== */
 
-const VERSION = 'revisions-v19';  // v19 : cartes qui résistent, sortie après 3 réussites de suite sur au moins 7 jours
+const VERSION = 'revisions-v20';  // v20 : compteur d'échecs remis à zéro pour toute carte qui tient (3 réussites de suite sur au moins 7 jours)
 
 const FICHIERS = [
   './',
