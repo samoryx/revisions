@@ -38,8 +38,50 @@ const Sauvegarde = {
     const jour = Planification.jourAujourdhui();
     const nom = 'sauvegarde-' + donnees.appareil.replace(/[^a-zA-Z0-9]/g, '') + '-' + jour + '.json';
     this.telecharger(nom, JSON.stringify(donnees, null, 1));
+    this.noterPourLeFrein(donnees);
     await Donnees.majReglages({ derniereSauvegarde: new Date().toISOString() });
     return nom;
+  },
+
+  // ---------- Le frein (Bureau → Frein, récapitulatif 8.1) ----------
+
+  /* Les cartes que le frein peut poser : jamais vues, actives (ni « à valider »,
+     ni suspendues), pas sur papier, d'un paquet non archivé. C'est la même règle
+     que dans le frein (Frein → commun → frein-commun.js, extraireCartes) : si
+     l'une change, il faut changer l'autre aussi. */
+  cartesDuFrein(paquets, cartes) {
+    const enCours = new Set(paquets.filter(p => !p.archive).map(p => p.id));
+    return cartes.filter(c => enCours.has(c.paquetId) && c.statut === 'active' && !c.etat && !c.surPapier);
+  },
+
+  CLE_FREIN: 'revisions-frein',
+
+  /* À chaque export, on note sur cet appareil (pas dans la sauvegarde) les
+     cartes que le frein recevra avec ce fichier. */
+  noterPourLeFrein(donnees) {
+    try {
+      localStorage.setItem(this.CLE_FREIN, JSON.stringify({
+        le: donnees.exporteLe,
+        ids: this.cartesDuFrein(donnees.paquets, donnees.cartes).map(c => c.id)
+      }));
+    } catch (e) { /* stockage indisponible : le rappel restera affiché */ }
+  },
+
+  /* Nombre de cartes du frein qui ont changé depuis le dernier export de cet
+     appareil : entrées (ajoutées, validées, remises à zéro…), sorties
+     (commencées, suspendues, archivées, supprimées…) ou modifiées.
+     null = aucun export noté depuis la v21 : on ne sait pas ce que le frein a. */
+  changementsPourLeFrein(paquets, cartes) {
+    let note = null;
+    try { note = JSON.parse(localStorage.getItem(this.CLE_FREIN) || 'null'); } catch (e) { note = null; }
+    if (!note || !Array.isArray(note.ids)) return null;
+    const avant = new Set(note.ids);
+    const maintenant = this.cartesDuFrein(paquets, cartes);
+    const presentes = new Set(maintenant.map(c => c.id));
+    const entrees = maintenant.filter(c => !avant.has(c.id)).length;
+    const sorties = note.ids.filter(id => !presentes.has(id)).length;
+    const modifiees = maintenant.filter(c => avant.has(c.id) && (c.modifieLe || '') > note.le).length;
+    return entrees + sorties + modifiees;
   },
 
   telecharger(nomFichier, texte) {

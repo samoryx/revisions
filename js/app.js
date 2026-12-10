@@ -278,6 +278,13 @@ const App = {
       </div>`;
     }
 
+    // Rappel d'exporter pour le frein (Bureau → Frein, récapitulatif 8.1) : sur le
+    // PC seulement, quand les cartes que le frein peut poser ont changé.
+    if (reglages.nomAppareil === 'PC' && cartes.length > 0) {
+      const changees = Sauvegarde.changementsPourLeFrein(paquets, cartes);
+      if (changees === null || changees > 0) html += this.ligneFrein(changees, reglages.derniereSauvegarde);
+    }
+
     // Les autres paquets, rangés par section, dans l'ordre de priorité ;
     // dans une section, par ordre d'arrivée (la liste est déjà triée).
     ['apprendre', 'comprendre', 'entretenir'].forEach(section => {
@@ -295,6 +302,11 @@ const App = {
     this.afficher('Aujourd\'hui', html);
     this.brancher('[data-va]', 'click', e => this.aller(e.currentTarget.dataset.va));
     this.brancher('[data-valider-brouillons]', 'click', () => this.ouvrirBrouillons());
+    this.brancher('[data-exporter-frein]', 'click', async () => {
+      const nom = await Sauvegarde.exporterFichier();
+      alert('Sauvegarde enregistrée : ' + nom);
+      await this.rendre();
+    });
     this.brancher('[data-reviser]', 'click', async e => {
       const cible = e.currentTarget.dataset.reviser;
       await this.lancerSession(cible === 'tout' ? null : [cible]);
@@ -332,6 +344,27 @@ const App = {
         ? `<button class="bouton large bouton-urgent" data-reviser="${paquet.id}">Réviser ce paquet (${aFaire.seul})</button>`
         : '<p class="vert" style="margin:8px 0 0">À jour pour aujourd\'hui.</p>'}
     </div>`;
+  },
+
+  /* La ligne du rappel d'exporter pour le frein. changees = nombre de cartes du
+     frein qui ont changé, ou null si l'app ne sait pas encore ce que le frein a. */
+  ligneFrein(changees, derniereSauvegarde) {
+    const date = derniereSauvegarde
+      ? new Date(derniereSauvegarde).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })
+      : null;
+    let texte;
+    if (changees === null) {
+      texte = date
+        ? `Le frein n'est peut-être plus à jour : ta dernière sauvegarde date du ${date}. Pense à exporter.`
+        : 'Le frein n\'est peut-être plus à jour. Pense à exporter.';
+    } else {
+      const nombre = changees > 1 ? changees + ' cartes ont changé' : '1 carte a changé';
+      texte = `Le frein n'est plus à jour : ${nombre} depuis ${date ? 'ta sauvegarde du ' + date : 'ta dernière sauvegarde'}. Pense à exporter.`;
+    }
+    return `<div class="bloc"><div class="ligne">
+      <div class="grandit">${texte}</div>
+      <button class="bouton secondaire" data-exporter-frein="1">Exporter</button>
+    </div></div>`;
   },
 
   ligneAccueil(paquet, aFaire, jour) {
