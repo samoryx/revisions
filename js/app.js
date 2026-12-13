@@ -1095,6 +1095,17 @@ const App = {
       selection.nouvelles.forEach(c => { nouvelles.aujourdhui[c.id] = true; });
     }
     const passage = Planification.prochainPassage(carte, paquet, jour, nouvelles);
+
+    // « Tout valider sans relire » (v22) : un lien discret tout en bas d'une carte à valider,
+    // seulement s'il reste au moins 2 cartes à valider.
+    let toutValiderHtml = '';
+    if (carte.statut === 'brouillon') {
+      const aValider = (await Donnees.tous('cartes')).filter(c => c.statut === 'brouillon');
+      const avecQuestion = aValider.filter(c => (c.question || '').trim()).length;
+      if (aValider.length >= 2) {
+        toutValiderHtml = `<p class="centre"><button class="lien-discret" data-tout-valider="1">Tout valider sans relire (${avecQuestion} carte${avecQuestion > 1 ? 's' : ''})</button></p>`;
+      }
+    }
     // La remarque « prévision » ne vaut que pour une date à venir.
     const datee = carte.etat && carte.etat.dueLe > jour && carte.statut === 'active'
       && paquet && !paquet.archive && Planification.carteEnJeu(carte, paquet);
@@ -1146,7 +1157,8 @@ const App = {
       ${carte.statut === 'active' ? '<button class="bouton secondaire large" data-suspendre="1">Suspendre (ne plus la voir en session)</button>' : ''}
       ${carte.statut === 'suspendue' ? '<button class="bouton secondaire large" data-reactiver="1">Remettre en révision</button>' : ''}
       <button class="bouton danger large" data-supprimer-carte="1">Supprimer</button>
-    </div>`;
+    </div>
+    ${toutValiderHtml}`;
 
     this.afficher(carte.statut === 'brouillon' ? 'Carte à valider' : 'Carte', html);
 
@@ -1165,7 +1177,9 @@ const App = {
 
     const suivantOuRetour = async () => {
       if (!this.contexte.modeValidation) return this.retour();
-      const restant = (await Donnees.tous('cartes')).find(c => c.statut === 'brouillon');
+      // La carte à valider suivante, dans l'ordre de la relecture, sans revenir en arrière : une carte
+      // gardée « à valider » ne revient pas tout de suite (v22 ; avant, elle pouvait revenir en boucle).
+      const restant = (await Donnees.tous('cartes')).find(c => c.statut === 'brouillon' && c.id > carte.id);
       if (restant) {
         this.contexte = { carteId: restant.id, modeValidation: true };
         return this.rendre();
@@ -1203,6 +1217,30 @@ const App = {
       if (!confirm('Supprimer cette carte ? La suppression vaudra aussi pour l\'autre appareil, à la prochaine synchronisation.')) return;
       await Donnees.supprimerCartes([carte.id]);
       await suivantOuRetour();
+    });
+
+    // v22 : valide d'un coup toutes les cartes à valider, tous paquets confondus. La carte affichée
+    // garde tes modifications ; une carte sans question reste à valider, comme avec « Valider ».
+    this.brancher('[data-tout-valider]', 'click', async () => {
+      lire();
+      const noms = new Map((await Donnees.tous('paquets')).map(p => [p.id, p.nom]));
+      const brouillons = (await Donnees.tous('cartes'))
+        .filter(c => c.statut === 'brouillon')
+        .map(c => (c.id === carte.id ? carte : c));
+      const aValider = brouillons.filter(c => (c.question || '').trim());
+      if (aValider.length === 0) return;
+      const parPaquet = new Map();
+      aValider.forEach(c => {
+        const nom = noms.get(c.paquetId) || 'Sans paquet';
+        parPaquet.set(nom, (parPaquet.get(nom) || 0) + 1);
+      });
+      const detail = [...parPaquet].map(([nom, n]) => nom + ' : ' + n).join(', ');
+      const quoi = aValider.length > 1 ? `les ${aValider.length} cartes à relire` : 'la carte à relire';
+      if (!confirm(`Valider d'un coup ${quoi} (${detail}) ? Une carte mal lue sur une photo entrera en révision telle quelle : si une réponse te semble fausse en révisant, corrige la carte à ce moment-là.`)) return;
+      const maintenant = new Date().toISOString();
+      aValider.forEach(c => { c.statut = 'active'; c.modifieLe = maintenant; });
+      await Donnees.ecrirePlusieurs('cartes', aValider.indexOf(carte) === -1 ? aValider.concat(carte) : aValider);
+      await this.aller('accueil', {}, true);
     });
   },
 

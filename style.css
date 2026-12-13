@@ -121,6 +121,8 @@ button {
 .bouton.danger { background: var(--rouge); }
 .bouton.large { display: block; width: 100%; text-align: center; margin-top: 8px; }
 .bouton:disabled { opacity: 0.45; cursor: default; }
+/* v22 : un lien discret, pour une action qu'on ne fait que si on la cherche (« Tout valider sans relire »). */
+.lien-discret { background: none; border: none; padding: 10px; color: var(--texte-doux); font-size: 13px; text-decoration: underline; cursor: pointer; }
 
 input[type="text"], input[type="search"], input[type="date"], input[type="number"], textarea, select {
   font-family: inherit;

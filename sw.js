@@ -10,7 +10,7 @@
    le navigateur remplace alors l'ancienne copie.
    =========================================================== */
 
-const VERSION = 'revisions-v21';  // v21 : sur l'accueil du PC, rappel d'exporter quand les cartes du frein ont changé
+const VERSION = 'revisions-v22';  // v22 : « Tout valider sans relire » en bas d'une carte à valider ; la relecture ne revient plus en arrière
 
 const FICHIERS = [
   './',
